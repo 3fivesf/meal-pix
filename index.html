@@ -1360,6 +1360,8 @@ function editSheet(id,assign,opts){
     </div></details>
     <details class="esec" data-sec="ings"><summary><span class="lbl">Ingredients</span><span class="ssum" id="sum-ings"></span><span class="schev">›</span></summary><div class="sbody">
     <form class="row" id="ingf"><input class="field" id="ing" placeholder="Type or tap one below" autocomplete="off" list="inglist" style="flex:1;min-width:0"><button class="btn" type="submit">Add</button></form>
+    <div class="row"><button type="button" class="btn sm primary-soft" id="ingpastebtn">Paste a list</button></div>
+    <div id="ingPasteBox" hidden><textarea class="field" id="ingpastetxt" rows="5" placeholder="Paste ingredients, one per line or separated by commas"></textarea><div class="row" style="margin-top:8px"><button type="button" class="btn sm" id="ingpastego">Add all</button></div></div>
     <datalist id="inglist">${ALL.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist>
     <div class="chips" id="chips"></div>
     <div id="suggWrap"><span class="lbl">From your meals</span><div class="sugg" id="sugg"></div></div>
@@ -1451,7 +1453,14 @@ function editSheet(id,assign,opts){
     const prev=()=>{const p0=draft.photos[0]; const src=p0?(p0.prev||pic(p0.u)):''; const el=sh.querySelector('#prev');
       el.style.background=col(draft.color); el.style.boxShadow=draft.border?`inset 0 0 0 3px ${col(draft.border)}`:'none';
       el.innerHTML=`${src?`<img src="${esc(src)}" alt="">`:''}<b>${esc(draft.name.trim()||'Your meal')}</b>`};
-    const addIngs=txt=>txt.split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!draft.ingredients.some(y=>y.toLowerCase()===x.toLowerCase()))draft.ingredients.push(x)});
+    const parseIngs=txt=>{ const lines=String(txt||'').replace(/\r/g,'').split('\n').map(l=>l.trim()).filter(Boolean);
+      const list=lines.length===1?lines[0].split(/\s*[,;]\s*/):lines;
+      return list.map(x=>x.replace(/^[-•*▢☐✓✔•]\s*/,'').replace(/^\d{1,2}[.)]\s+/,'').trim())
+        .filter(x=>x&&!/:$/.test(x)&&!/^ingredients?$/i.test(x)).map(x=>x.slice(0,80)) };
+    const addIngs=txt=>{ let n=0; parseIngs(txt).forEach(x=>{if(!draft.ingredients.some(y=>y.toLowerCase()===x.toLowerCase())){draft.ingredients.push(x);n++}}); return n };
+    sh.querySelector('#ingpastebtn').addEventListener('click',()=>{ const b=sh.querySelector('#ingPasteBox'); b.hidden=!b.hidden; if(!b.hidden) sh.querySelector('#ingpastetxt').focus() });
+    sh.querySelector('#ingpastego').addEventListener('click',()=>{ const t=sh.querySelector('#ingpastetxt'); const n=addIngs(t.value); t.value=''; sh.querySelector('#ingPasteBox').hidden=true; chips(); toast(n?`Added ${n} ingredient${n===1?'':'s'}`:'No new ingredients found') });
+    sh.querySelector('#ing').addEventListener('paste',e=>{ const txt=(e.clipboardData||window.clipboardData)?.getData('text')||''; if(!/[\n,;]/.test(txt.trim())) return; e.preventDefault(); const n=addIngs(txt); chips(); toast(`Added ${n} ingredient${n===1?'':'s'}`) });
     photoView(); chips(); prev();
     sh.querySelector('#mn').addEventListener('input',e=>{draft.name=e.target.value;prev()});
     sh.querySelector('#ing').addEventListener('input',sugg);
